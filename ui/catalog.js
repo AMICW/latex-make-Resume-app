@@ -1,5 +1,5 @@
 ﻿window.ResumeCatalog = {
-    "generatedAt":  "2026-05-26T01:11:08",
+    "generatedAt":  "2026-05-26T02:22:32",
     "templates":  [
                       {
                           "id":  "classic-blue",
@@ -50,6 +50,14 @@
                       }
                   ],
     "resumes":  [
+                    {
+                        "id":  "1",
+                        "title":  "1",
+                        "template":  "classic-blue",
+                        "language":  "zh",
+                        "contentDir":  "resumes/1/content/zh",
+                        "outputName":  "resume-1.pdf"
+                    },
                     {
                         "id":  "example-blank",
                         "title":  "示例空白简历",

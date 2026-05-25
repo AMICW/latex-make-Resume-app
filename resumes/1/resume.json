@@ -1,0 +1,9 @@
+{
+  "id": "1",
+  "title": "1",
+  "template": "classic-blue",
+  "language": "zh",
+  "contentDir": "resumes/1/content/zh",
+  "outputName": "resume-1.pdf",
+  "pageLimit": 1
+}
