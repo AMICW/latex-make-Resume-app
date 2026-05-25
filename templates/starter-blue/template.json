@@ -1,0 +1,18 @@
+﻿{
+    "id":  "starter-blue",
+    "name":  "Starter Blue Template",
+    "description":  "Template copied from classic-blue.",
+    "engine":  "xelatex",
+    "entry":  "main.tex",
+    "mode":  "content",
+    "preview":  "preview.svg",
+    "language":  "zh",
+    "contentSections":  [
+                            "header",
+                            "education",
+                            "campus-experience",
+                            "awards-skills",
+                            "self-evaluation"
+                        ],
+    "defaultOutputName":  "resume"
+}

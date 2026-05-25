@@ -1,0 +1,8 @@
+{
+  "id": "michengwen-general",
+  "title": "米承文 - 通用中文简历",
+  "template": "classic-blue",
+  "language": "zh",
+  "contentDir": "resumes/michengwen-general/content/zh",
+  "outputName": "resume-michengwen-general.pdf"
+}

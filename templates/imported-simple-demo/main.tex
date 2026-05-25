@@ -1,0 +1,31 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1.8cm]{geometry}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{hyperref}
+
+\definecolor{accent}{HTML}{1F5B7A}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.2em, itemsep=0.2em, topsep=0.2em}
+\hypersetup{colorlinks=true, urlcolor=accent}
+
+\begin{document}
+
+{\huge\bfseries Third Party Resume}\\[0.4em]
+\textcolor{accent}{\rule{\linewidth}{1.2pt}}\\[0.8em]
+Email: applicant@example.com \quad Phone: 000-0000-0000 \quad City: Your City
+
+\section*{Profile}
+This is a minimal standalone LaTeX resume used to verify third-party template import.
+
+\section*{Experience}
+\textbf{Sample Organization} \hfill 2024--Present
+\begin{itemize}
+  \item Imported as a standalone template through scripts/import-template.ps1.
+  \item Built through the shared scripts/build.ps1 resume interface.
+\end{itemize}
+
+\section*{Skills}
+LaTeX, resume templates, document build automation
+
+\end{document}

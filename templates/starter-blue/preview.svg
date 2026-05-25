@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="900" viewBox="0 0 640 900" role="img" aria-label="Classic Blue resume preview">
+  <rect width="640" height="900" fill="#f8fafc"/>
+  <rect x="42" y="40" width="556" height="820" rx="8" fill="#ffffff" stroke="#d7dee8"/>
+  <text x="78" y="112" font-family="Arial, sans-serif" font-size="44" font-weight="700" fill="#303030">姓名</text>
+  <text x="78" y="156" font-family="Arial, sans-serif" font-size="18" fill="#303030">年龄 / 手机 / 邮箱 / 户籍</text>
+  <rect x="450" y="70" width="92" height="116" rx="2" fill="#d9e2ec"/>
+  <circle cx="496" cy="112" r="28" fill="#aab8c6"/>
+  <path d="M454 186c9-35 72-35 84 0" fill="#8393a3"/>
+  <text x="78" y="246" font-family="Arial, sans-serif" font-size="26" font-weight="700" fill="#0070c0">教育经历</text>
+  <line x1="78" y1="272" x2="562" y2="272" stroke="#0070c0" stroke-width="2"/>
+  <rect x="78" y="306" width="484" height="14" rx="2" fill="#303030" opacity=".88"/>
+  <rect x="78" y="338" width="410" height="12" rx="2" fill="#303030" opacity=".68"/>
+  <text x="78" y="402" font-family="Arial, sans-serif" font-size="26" font-weight="700" fill="#0070c0">项目经历</text>
+  <line x1="78" y1="428" x2="562" y2="428" stroke="#0070c0" stroke-width="2"/>
+  <rect x="78" y="462" width="484" height="14" rx="2" fill="#303030" opacity=".88"/>
+  <rect x="78" y="494" width="458" height="12" rx="2" fill="#303030" opacity=".68"/>
+  <rect x="78" y="524" width="430" height="12" rx="2" fill="#303030" opacity=".68"/>
+  <rect x="78" y="586" width="484" height="14" rx="2" fill="#303030" opacity=".88"/>
+  <rect x="78" y="618" width="452" height="12" rx="2" fill="#303030" opacity=".68"/>
+  <rect x="78" y="648" width="392" height="12" rx="2" fill="#303030" opacity=".68"/>
+  <text x="78" y="724" font-family="Arial, sans-serif" font-size="26" font-weight="700" fill="#0070c0">技能与评价</text>
+  <line x1="78" y1="750" x2="562" y2="750" stroke="#0070c0" stroke-width="2"/>
+  <rect x="78" y="784" width="484" height="12" rx="2" fill="#303030" opacity=".68"/>
+  <rect x="78" y="814" width="430" height="12" rx="2" fill="#303030" opacity=".68"/>
+</svg>

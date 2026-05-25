@@ -1,0 +1,24 @@
+\newcommand{\sectiontitle}[1]{%
+  \vspace{0.58em}%
+  {\fontsize{13.5pt}{15pt}\selectfont\bfseries\color{resumeBlue}#1}\par
+  \vspace{0.08em}%
+  {\color{resumeBlue}\rule{\linewidth}{0.65pt}}\par
+  \vspace{0.22em}%
+}
+
+\newcommand{\workrow}[3]{%
+  \noindent
+  \begin{tabular*}{\linewidth}{@{}p{3.6cm}@{\extracolsep{\fill}}c r@{}}
+    {\bfseries #1} & {\bfseries #2} & {\bfseries #3}
+  \end{tabular*}\par
+}
+
+\newcommand{\labeltext}[2]{%
+  {\bfseries #1：}#2\par
+}
+
+\newcommand{\award}[2]{%
+  \noindent\begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}r@{}}
+    #1 & #2
+  \end{tabular*}\par
+}

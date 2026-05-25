@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>简历模板工作台</title>
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <div>
+          <h1>简历模板工作台</h1>
+          <p>选择模板，新建简历，导入第三方 LaTeX 模板，并构建可投递 PDF。</p>
+        </div>
+        <div class="status-pill" id="serverStatus">检测服务中</div>
+      </header>
+
+      <section class="workspace">
+        <aside class="panel template-panel">
+          <div class="panel-heading">
+            <h2>模板库</h2>
+            <button class="icon-button" id="refreshButton" type="button" title="刷新模板和简历列表" aria-label="刷新模板和简历列表">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 0 1-13.7 5.7M4 12A8 8 0 0 1 17.7 6.3M17 3v4h-4M7 21v-4h4"/></svg>
+            </button>
+          </div>
+          <div class="template-grid" id="templateGrid"></div>
+        </aside>
+
+        <section class="panel create-panel">
+          <div class="tabs" role="tablist" aria-label="创建操作">
+            <button class="tab active" type="button" data-tab="resume">新建简历</button>
+            <button class="tab" type="button" data-tab="template">制作模板</button>
+            <button class="tab" type="button" data-tab="import">导入模板</button>
+          </div>
+
+          <form class="form active" id="resumeForm" data-form="resume">
+            <label>
+              简历 ID
+              <input name="id" required pattern="[A-Za-z0-9_-]+" placeholder="campus-application">
+            </label>
+            <label>
+              简历标题
+              <input name="title" required placeholder="张三 - 校招简历">
+            </label>
+            <label>
+              模板
+              <select name="template" id="resumeTemplateSelect"></select>
+            </label>
+            <label>
+              内容来源
+              <select name="sourceResume" id="sourceResumeSelect"></select>
+            </label>
+            <button class="primary-button" type="submit">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+              新建简历
+            </button>
+          </form>
+
+          <form class="form" id="templateForm" data-form="template">
+            <label>
+              模板 ID
+              <input name="id" required pattern="[A-Za-z0-9_-]+" placeholder="minimal-research">
+            </label>
+            <label>
+              模板名称
+              <input name="name" required placeholder="极简科研模板">
+            </label>
+            <label>
+              基于模板
+              <select name="fromTemplate" id="fromTemplateSelect"></select>
+            </label>
+            <button class="primary-button" type="submit">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+              创建模板副本
+            </button>
+          </form>
+
+          <form class="form" id="importForm" data-form="import">
+            <label>
+              第三方模板路径
+              <input name="source" required placeholder="D:\templates\awesome-resume 或 D:\templates\resume.tex">
+            </label>
+            <label>
+              导入后的模板 ID
+              <input name="id" required pattern="[A-Za-z0-9_-]+" placeholder="awesome-resume">
+            </label>
+            <label>
+              显示名称
+              <input name="name" required placeholder="Awesome Resume">
+            </label>
+            <button class="primary-button" type="submit">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M8 11l4 4 4-4M4 21h16"/></svg>
+              导入模板
+            </button>
+          </form>
+
+          <div class="command-box" id="commandBox">
+            <span>选择操作后会显示可执行命令或服务返回结果。</span>
+          </div>
+        </section>
+      </section>
+
+      <section class="panel resumes-panel">
+        <div class="panel-heading">
+          <h2>已有简历</h2>
+          <span id="resumeCount">0 份</span>
+        </div>
+        <div class="resume-list" id="resumeList"></div>
+      </section>
+    </main>
+
+    <script src="catalog.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

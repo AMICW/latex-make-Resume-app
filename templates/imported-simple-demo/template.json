@@ -1,0 +1,14 @@
+﻿{
+    "id":  "imported-simple-demo",
+    "name":  "Imported Simple Demo",
+    "description":  "Imported third-party LaTeX resume template.",
+    "engine":  "xelatex",
+    "entry":  "main.tex",
+    "mode":  "standalone",
+    "preview":  "preview.svg",
+    "language":  "unknown",
+    "contentSections":  [
+
+                        ],
+    "defaultOutputName":  "resume-imported-simple-demo"
+}

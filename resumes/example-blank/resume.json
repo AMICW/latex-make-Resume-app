@@ -1,0 +1,8 @@
+﻿{
+    "id":  "example-blank",
+    "title":  "示例空白简历",
+    "template":  "classic-blue",
+    "language":  "zh",
+    "contentDir":  "resumes/example-blank/content/zh",
+    "outputName":  "resume-example-blank.pdf"
+}

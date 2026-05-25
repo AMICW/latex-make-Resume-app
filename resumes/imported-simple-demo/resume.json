@@ -1,0 +1,8 @@
+﻿{
+    "id":  "imported-simple-demo",
+    "title":  "Imported Simple Demo",
+    "template":  "imported-simple-demo",
+    "language":  "zh",
+    "contentDir":  "resumes/imported-simple-demo/content/zh",
+    "outputName":  "resume-imported-simple-demo.pdf"
+}

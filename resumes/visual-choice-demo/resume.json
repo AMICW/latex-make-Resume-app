@@ -1,0 +1,8 @@
+{
+  "id": "visual-choice-demo",
+  "title": "Visual Choice Demo",
+  "template": "starter-blue",
+  "language": "zh",
+  "contentDir": "resumes/visual-choice-demo/content/zh",
+  "outputName": "resume-visual-choice-demo.pdf"
+}
