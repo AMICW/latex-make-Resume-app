@@ -62,6 +62,32 @@ http://127.0.0.1:8765/
 
 也可以直接打开 `ui/index.html` 做静态预览。静态模式不会直接写文件，但会生成对应 PowerShell 命令。
 
+## 桌面 App 和安装包
+
+项目现在包含 Electron 桌面 App 外壳，可以打包为 Windows 安装包。首次打包需要联网下载 npm 依赖和 Electron 二进制。
+
+开发方式启动：
+
+```powershell
+npm install
+./scripts/start-app.ps1
+```
+
+生成安装包：
+
+```powershell
+./scripts/package-app.ps1
+```
+
+输出目录：
+
+```text
+release/win-unpacked/
+release/LaTeX Resume Studio-0.2.0-Setup.exe
+```
+
+`release/`、`node_modules/` 和 `.cache/` 是本机生成物，已加入忽略。安装后的 App 会把模板、简历、脚本复制到用户数据目录下的 workspace，再从该 workspace 读写模板和简历。
+
 ## 新建简历
 
 从模板示例内容新建：
@@ -124,6 +150,20 @@ templates/<template-id>/
 ```
 
 如果第三方目录已经包含 `template.json`，会保留其配置并更新 `id/name`。如果没有，导入脚本会创建一个 `standalone` 模板清单和默认预览图。
+
+从 GitHub 仓库导入：
+
+```powershell
+./scripts/import-github-template.ps1 -Repository "https://github.com/owner/repo" -Id github-template -Name "GitHub Template"
+```
+
+如果模板不在仓库根目录，可以指定子目录：
+
+```powershell
+./scripts/import-github-template.ps1 -Repository "https://github.com/owner/repo" -Id github-template -Name "GitHub Template" -Subdirectory "templates/resume"
+```
+
+导入目录时会完整复制仓库内的图片、样式文件和子目录。`standalone` 模板会在自己的模板目录中编译，因此常见的相对图片路径和 `\input{sections/...}` 能正常工作。
 
 仓库内包含一个最小第三方模板示例，可用于验证导入链路：
 

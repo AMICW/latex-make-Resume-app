@@ -11,10 +11,23 @@
       <header class="topbar">
         <div>
           <h1>简历模板工作台</h1>
-          <p>选择模板，新建简历，导入第三方 LaTeX 模板，并构建可投递 PDF。</p>
+          <p>选择模板，填写内容，导入第三方 LaTeX 模板，并构建可投递 PDF。</p>
         </div>
-        <div class="status-pill" id="serverStatus">检测服务中</div>
+        <div class="topbar-actions">
+          <button class="secondary-button" id="openDistButton" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h7l2 2h9v10H3Z"/></svg>
+            输出目录
+          </button>
+          <div class="status-pill" id="serverStatus">检测服务中</div>
+        </div>
       </header>
+
+      <section class="workflow-strip" aria-label="简历制作流程">
+        <div class="workflow-step"><strong>1</strong><span>选择或导入模板</span></div>
+        <div class="workflow-step"><strong>2</strong><span>新建简历实例</span></div>
+        <div class="workflow-step"><strong>3</strong><span>编辑照片与内容</span></div>
+        <div class="workflow-step"><strong>4</strong><span>构建投递 PDF</span></div>
+      </section>
 
       <section class="workspace">
         <aside class="panel template-panel">
@@ -78,8 +91,24 @@
 
           <form class="form" id="importForm" data-form="import">
             <label>
-              第三方模板路径
-              <input name="source" required placeholder="D:\templates\awesome-resume 或 D:\templates\resume.tex">
+              来源类型
+              <select name="sourceType" id="sourceTypeSelect">
+                <option value="local">电脑本地文件或目录</option>
+                <option value="github">GitHub 仓库</option>
+              </select>
+            </label>
+            <label>
+              第三方模板来源
+              <div class="input-action">
+                <input name="source" id="importSourceInput" required placeholder="D:\templates\awesome-resume 或 https://github.com/owner/repo">
+                <button class="icon-button" id="chooseImportSourceButton" type="button" title="选择本地模板文件或目录" aria-label="选择本地模板文件或目录">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h7l2 2h9v10H3Z"/></svg>
+                </button>
+              </div>
+            </label>
+            <label>
+              仓库内子目录
+              <input name="subdirectory" placeholder="可选，例如 templates/resume">
             </label>
             <label>
               导入后的模板 ID
@@ -107,6 +136,35 @@
           <span id="resumeCount">0 份</span>
         </div>
         <div class="resume-list" id="resumeList"></div>
+      </section>
+
+      <section class="panel editor-panel" id="editorPanel" hidden>
+        <div class="panel-heading">
+          <h2 id="editorTitle">编辑简历内容</h2>
+          <span id="editorMode">content</span>
+        </div>
+        <form class="content-form" id="contentForm">
+          <div class="editor-grid">
+            <label>
+              照片文件路径
+              <div class="input-action">
+                <input name="photoSource" id="photoSourceInput" placeholder="可选：选择电脑上的 .png/.jpg/.pdf 照片路径">
+                <button class="icon-button" id="choosePhotoButton" type="button" title="选择照片文件" aria-label="选择照片文件">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4Z"/><path d="m4 15 4-4 4 4 3-3 5 5"/><circle cx="15" cy="9" r="1.5"/></svg>
+                </button>
+              </div>
+            </label>
+            <label>
+              页数上限
+              <input name="pageLimit" id="pageLimitInput" type="number" min="1" max="5" value="1">
+            </label>
+          </div>
+          <div class="section-editors" id="sectionEditors"></div>
+          <button class="primary-button" type="submit">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l4 4L19 6M5 21h14"/></svg>
+            保存内容
+          </button>
+        </form>
       </section>
     </main>
 

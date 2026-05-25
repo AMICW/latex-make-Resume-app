@@ -1,16 +1,20 @@
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
-const { spawn } = require("child_process");
+const { spawn, spawnSync } = require("child_process");
 
-const root = path.resolve(__dirname, "..");
-const uiDir = __dirname;
-const portArgIndex = process.argv.indexOf("--port");
-const port = portArgIndex >= 0 ? Number(process.argv[portArgIndex + 1]) : 8765;
+const defaultRoot = path.resolve(__dirname, "..");
+const defaultUiDir = __dirname;
 
 function assertId(id, label) {
   if (!/^[A-Za-z0-9_-]+$/.test(id || "")) {
     throw new Error(`${label} must use only letters, numbers, hyphens, and underscores.`);
+  }
+}
+
+function assertSectionFile(name) {
+  if (!/^[A-Za-z0-9_.-]+\.tex$/.test(name || "")) {
+    throw new Error("Section file names must be .tex files using letters, numbers, dots, hyphens, or underscores.");
   }
 }
 
@@ -19,6 +23,7 @@ function readJson(filePath) {
 }
 
 function writeJson(filePath, data) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
   fs.writeFileSync(filePath, `${JSON.stringify(data, null, 2)}\n`, "utf8");
 }
 
@@ -30,20 +35,21 @@ function copyDir(source, target) {
     if (entry.isDirectory()) {
       copyDir(sourcePath, targetPath);
     } else {
+      fs.mkdirSync(path.dirname(targetPath), { recursive: true });
       fs.copyFileSync(sourcePath, targetPath);
     }
   }
 }
 
-function removeIfInsideWorkspace(relativePath) {
-  const target = path.resolve(root, relativePath);
-  if (!target.startsWith(root + path.sep)) {
-    throw new Error(`Refusing to remove outside workspace: ${relativePath}`);
+function safeResolve(root, relativePath) {
+  const target = path.resolve(root, relativePath || ".");
+  if (target !== root && !target.startsWith(root + path.sep)) {
+    throw new Error(`Path escapes the workspace: ${relativePath}`);
   }
-  fs.rmSync(target, { recursive: true, force: true });
+  return target;
 }
 
-function getCatalog() {
+function getCatalog(root) {
   const templatesDir = path.join(root, "templates");
   const resumesDir = path.join(root, "resumes");
   const templates = [];
@@ -62,7 +68,7 @@ function getCatalog() {
         entry: config.entry,
         mode: config.mode,
         language: config.language,
-        preview: `../templates/${config.id}/${config.preview}`,
+        preview: `../templates/${config.id}/${config.preview || "preview.svg"}`,
         contentSections: config.contentSections || [],
       });
     }
@@ -72,13 +78,12 @@ function getCatalog() {
     for (const id of fs.readdirSync(resumesDir)) {
       const manifest = path.join(resumesDir, id, "resume.json");
       if (!fs.existsSync(manifest)) continue;
-      const config = readJson(manifest);
-      resumes.push(config);
+      resumes.push(readJson(manifest));
     }
   }
 
-  templates.sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
-  resumes.sort((a, b) => a.title.localeCompare(b.title, "zh-CN"));
+  templates.sort((a, b) => String(a.name).localeCompare(String(b.name), "zh-CN"));
+  resumes.sort((a, b) => String(a.title).localeCompare(String(b.title), "zh-CN"));
 
   return {
     generatedAt: new Date().toISOString(),
@@ -87,12 +92,90 @@ function getCatalog() {
   };
 }
 
+function getResume(root, id) {
+  assertId(id, "Resume ID");
+  const resumeFile = path.join(root, "resumes", id, "resume.json");
+  if (!fs.existsSync(resumeFile)) {
+    throw new Error(`Resume not found: ${id}`);
+  }
+  return {
+    file: resumeFile,
+    config: readJson(resumeFile),
+  };
+}
+
+function getResumeContent(root, id) {
+  const { config } = getResume(root, id);
+  const templateFile = path.join(root, "templates", config.template, "template.json");
+  const template = fs.existsSync(templateFile) ? readJson(templateFile) : {};
+  const mode = template.mode || "content";
+  const contentDir = safeResolve(root, config.contentDir || `resumes/${id}/content/${config.language || "zh"}`);
+  const sections = [];
+
+  if (mode === "content" && fs.existsSync(contentDir)) {
+    for (const file of fs.readdirSync(contentDir).filter((name) => name.endsWith(".tex")).sort()) {
+      sections.push({
+        file,
+        text: fs.readFileSync(path.join(contentDir, file), "utf8"),
+      });
+    }
+  }
+
+  return {
+    resume: config,
+    template,
+    mode,
+    contentDir: path.relative(root, contentDir).replace(/\\/g, "/"),
+    photo: config.photo || "assets/photo.png",
+    pageLimit: config.pageLimit || 1,
+    sections,
+  };
+}
+
+function saveResumeContent(root, id, body) {
+  const { file, config } = getResume(root, id);
+  const contentDir = safeResolve(root, config.contentDir || `resumes/${id}/content/${config.language || "zh"}`);
+  fs.mkdirSync(contentDir, { recursive: true });
+
+  for (const section of body.sections || []) {
+    assertSectionFile(section.file);
+    fs.writeFileSync(path.join(contentDir, section.file), String(section.text ?? ""), "utf8");
+  }
+
+  if (body.photoSource) {
+    const photoSource = path.resolve(String(body.photoSource));
+    if (!fs.existsSync(photoSource) || fs.statSync(photoSource).isDirectory()) {
+      throw new Error(`Photo source not found: ${photoSource}`);
+    }
+    const extension = path.extname(photoSource).toLowerCase();
+    if (![".png", ".jpg", ".jpeg", ".pdf"].includes(extension)) {
+      throw new Error("Photo source must be a .png, .jpg, .jpeg, or .pdf file.");
+    }
+    const photoDir = path.join(root, "resumes", id, "assets");
+    fs.mkdirSync(photoDir, { recursive: true });
+    const target = path.join(photoDir, `photo${extension}`);
+    fs.copyFileSync(photoSource, target);
+    config.photo = path.relative(root, target).replace(/\\/g, "/");
+  }
+
+  if (body.pageLimit) {
+    const pageLimit = Number(body.pageLimit);
+    if (!Number.isInteger(pageLimit) || pageLimit < 1 || pageLimit > 5) {
+      throw new Error("Page limit must be an integer from 1 to 5.");
+    }
+    config.pageLimit = pageLimit;
+  }
+
+  writeJson(file, config);
+  return getResumeContent(root, id);
+}
+
 function readBody(request) {
   return new Promise((resolve, reject) => {
     let body = "";
     request.on("data", (chunk) => {
       body += chunk;
-      if (body.length > 1024 * 1024) {
+      if (body.length > 1024 * 1024 * 5) {
         reject(new Error("Request body is too large."));
         request.destroy();
       }
@@ -128,6 +211,8 @@ function sendFile(response, filePath) {
     ".js": "application/javascript; charset=utf-8",
     ".svg": "image/svg+xml",
     ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
     ".pdf": "application/pdf",
   }[extension] || "application/octet-stream";
   const bytes = fs.readFileSync(filePath);
@@ -138,7 +223,7 @@ function sendFile(response, filePath) {
   response.end(bytes);
 }
 
-function createResume(body) {
+function createResume(root, body) {
   assertId(body.id, "Resume ID");
   assertId(body.template, "Template ID");
   const language = body.language || "zh";
@@ -177,10 +262,11 @@ function createResume(body) {
     language,
     contentDir: `resumes/${body.id}/content/${language}`,
     outputName: `resume-${body.id}.pdf`,
+    pageLimit: 1,
   });
 }
 
-function createTemplate(body) {
+function createTemplate(root, body) {
   assertId(body.id, "Template ID");
   assertId(body.fromTemplate, "Source template ID");
   const sourceDir = path.join(root, "templates", body.fromTemplate);
@@ -198,11 +284,11 @@ function createTemplate(body) {
   const manifest = readJson(manifestPath);
   manifest.id = body.id;
   manifest.name = body.name || body.id;
-  manifest.description = `基于 ${body.fromTemplate} 创建的新简历模板。`;
+  manifest.description = `Template copied from ${body.fromTemplate}.`;
   writeJson(manifestPath, manifest);
 }
 
-function importTemplate(body) {
+function importTemplate(root, body) {
   assertId(body.id, "Template ID");
   const source = path.resolve(String(body.source || ""));
   const targetDir = path.join(root, "templates", body.id);
@@ -256,6 +342,48 @@ function importTemplate(body) {
   }
 }
 
+function importGithubTemplate(root, body) {
+  assertId(body.id, "Template ID");
+  const repository = String(body.repository || body.url || "").trim();
+  if (!/^https:\/\/github\.com\/[^/]+\/[^/]+(\.git)?$/.test(repository)) {
+    throw new Error("Repository must be an https://github.com/<owner>/<repo> URL.");
+  }
+  const tempRoot = path.join(root, "tmp", "github-imports");
+  const cloneDir = path.join(tempRoot, `${body.id}-${Date.now()}`);
+  fs.mkdirSync(tempRoot, { recursive: true });
+
+  const git = spawnSync("git", ["clone", "--depth", "1", repository, cloneDir], {
+    cwd: root,
+    encoding: "utf8",
+    windowsHide: true,
+  });
+
+  if (git.error) {
+    if (git.error.code === "EPERM") {
+      return {
+        command: `./scripts/import-github-template.ps1 -Repository "${repository}" -Id ${body.id} -Name "${body.name || body.id}"`,
+      };
+    }
+    throw git.error;
+  }
+  if (git.status !== 0) {
+    throw new Error(git.stderr || git.stdout || `git clone failed with exit code ${git.status}`);
+  }
+
+  try {
+    const source = body.subdirectory ? path.join(cloneDir, body.subdirectory) : cloneDir;
+    importTemplate(root, {
+      source,
+      id: body.id,
+      name: body.name || body.id,
+    });
+  } finally {
+    fs.rmSync(cloneDir, { recursive: true, force: true });
+  }
+
+  return { command: "" };
+}
+
 function powershellPath() {
   const systemRoot = process.env.SystemRoot || "C:\\Windows";
   const windowsPowerShell = path.join(systemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
@@ -263,7 +391,7 @@ function powershellPath() {
   return "powershell.exe";
 }
 
-function buildResume(resumeId) {
+function buildResume(root, resumeId) {
   assertId(resumeId, "Resume ID");
   return new Promise((resolve, reject) => {
     let child;
@@ -303,30 +431,49 @@ function buildResume(resumeId) {
   });
 }
 
-async function handleApi(request, response, pathname) {
+async function handleApi(root, request, response, pathname) {
   if (request.method === "GET" && pathname === "/api/catalog") {
-    sendJson(response, 200, getCatalog());
+    sendJson(response, 200, getCatalog(root));
+    return;
+  }
+
+  const contentMatch = pathname.match(/^\/api\/resumes\/([^/]+)\/content$/);
+  if (contentMatch && request.method === "GET") {
+    sendJson(response, 200, getResumeContent(root, contentMatch[1]));
+    return;
+  }
+  if (contentMatch && request.method === "PUT") {
+    const body = await readBody(request);
+    sendJson(response, 200, { ok: true, content: saveResumeContent(root, contentMatch[1], body) });
     return;
   }
 
   const body = await readBody(request);
   if (request.method === "POST" && pathname === "/api/resumes") {
-    createResume(body);
-    sendJson(response, 201, { ok: true, message: `Created resume ${body.id}.`, catalog: getCatalog() });
+    createResume(root, body);
+    sendJson(response, 201, { ok: true, message: `Created resume ${body.id}.`, catalog: getCatalog(root) });
     return;
   }
   if (request.method === "POST" && pathname === "/api/templates") {
-    createTemplate(body);
-    sendJson(response, 201, { ok: true, message: `Created template ${body.id}.`, catalog: getCatalog() });
+    createTemplate(root, body);
+    sendJson(response, 201, { ok: true, message: `Created template ${body.id}.`, catalog: getCatalog(root) });
     return;
   }
   if (request.method === "POST" && pathname === "/api/templates/import") {
-    importTemplate(body);
-    sendJson(response, 201, { ok: true, message: `Imported template ${body.id}.`, catalog: getCatalog() });
+    importTemplate(root, body);
+    sendJson(response, 201, { ok: true, message: `Imported template ${body.id}.`, catalog: getCatalog(root) });
+    return;
+  }
+  if (request.method === "POST" && pathname === "/api/templates/import-github") {
+    const result = importGithubTemplate(root, body);
+    const message = result.command
+      ? `The local server could not start git in this environment. Run this command from the project root:\n${result.command}`
+      : `Imported GitHub template ${body.id}.`;
+    sendJson(response, 201, { ok: true, message, catalog: getCatalog(root) });
     return;
   }
   if (request.method === "POST" && pathname === "/api/build") {
-    const message = await buildResume(body.resume);
+    const message = await buildResume(root, body.resume);
     sendJson(response, 200, { ok: true, message });
     return;
   }
@@ -334,7 +481,7 @@ async function handleApi(request, response, pathname) {
   sendJson(response, 404, { ok: false, error: "API route not found." });
 }
 
-function serveStatic(request, response, pathname) {
+function serveStatic(root, uiDir, response, pathname) {
   let safePath = decodeURIComponent(pathname);
   if (safePath === "/") safePath = "/index.html";
   safePath = safePath.replace(/^\/+/, "");
@@ -350,18 +497,52 @@ function serveStatic(request, response, pathname) {
   sendFile(response, filePath);
 }
 
-const server = http.createServer((request, response) => {
-  const url = new URL(request.url, `http://${request.headers.host}`);
-  if (url.pathname.startsWith("/api/")) {
-    handleApi(request, response, url.pathname).catch((error) => {
-      sendJson(response, 500, { ok: false, error: error.message });
-    });
-    return;
-  }
-  serveStatic(request, response, url.pathname);
-});
+function createResumeServer(options = {}) {
+  const root = path.resolve(options.root || process.env.RESUME_APP_ROOT || defaultRoot);
+  const uiDir = path.resolve(options.uiDir || defaultUiDir);
 
-server.listen(port, "127.0.0.1", () => {
-  console.log(`Resume template UI running at http://127.0.0.1:${port}/`);
-  console.log("Press Ctrl+C to stop.");
-});
+  return http.createServer((request, response) => {
+    const url = new URL(request.url, `http://${request.headers.host}`);
+    if (url.pathname.startsWith("/api/")) {
+      handleApi(root, request, response, url.pathname).catch((error) => {
+        sendJson(response, 500, { ok: false, error: error.message });
+      });
+      return;
+    }
+    serveStatic(root, uiDir, response, url.pathname);
+  });
+}
+
+function startResumeServer(options = {}) {
+  const host = options.host || "127.0.0.1";
+  const port = options.port === undefined ? 8765 : options.port;
+  const server = createResumeServer(options);
+  return new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(port, host, () => {
+      server.off("error", reject);
+      resolve(server);
+    });
+  });
+}
+
+if (require.main === module) {
+  const portArgIndex = process.argv.indexOf("--port");
+  const port = portArgIndex >= 0 ? Number(process.argv[portArgIndex + 1]) : 8765;
+  startResumeServer({ port }).then((server) => {
+    const address = server.address();
+    console.log(`Resume template UI running at http://127.0.0.1:${address.port}/`);
+    console.log("Press Ctrl+C to stop.");
+  }).catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });
+}
+
+module.exports = {
+  createResumeServer,
+  startResumeServer,
+  getCatalog,
+  getResumeContent,
+  saveResumeContent,
+};

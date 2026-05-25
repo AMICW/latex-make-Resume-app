@@ -1,0 +1,33 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1.8cm]{geometry}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{hyperref}
+
+\definecolor{accent}{HTML}{006A8E}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+
+\begin{minipage}{0.72\linewidth}
+  {\huge\bfseries Asset Based Resume}\\[0.4em]
+  \textcolor{accent}{Standalone template with a relative image asset.}\\[0.8em]
+  Email: applicant@example.com \quad Phone: 000-0000-0000
+\end{minipage}
+\hfill
+\begin{minipage}{0.22\linewidth}
+  \includegraphics[width=\linewidth]{media/photo.png}
+\end{minipage}
+
+\section*{Profile}
+This template verifies that imported template directories keep non-TeX assets and compile from their own directory.
+
+\section*{Experience}
+\textbf{Template Import Test} \hfill 2026
+
+\begin{itemize}
+  \item Uses \texttt{media/photo.png} through a relative path.
+  \item Works as a standalone third-party template after import.
+\end{itemize}
+
+\end{document}

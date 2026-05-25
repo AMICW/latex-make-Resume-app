@@ -1,6 +1,9 @@
 /build/
 /tmp/
 /output/
+/node_modules/
+/release/
+/.cache/
 
 *.aux
 *.bbl

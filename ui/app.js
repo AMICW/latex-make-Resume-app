@@ -1,6 +1,8 @@
 const state = {
   catalog: window.ResumeCatalog || { templates: [], resumes: [] },
   selectedTemplate: null,
+  selectedResume: null,
+  activeContent: null,
   apiAvailable: false,
 };
 
@@ -9,6 +11,16 @@ const resumeList = document.querySelector("#resumeList");
 const resumeCount = document.querySelector("#resumeCount");
 const commandBox = document.querySelector("#commandBox");
 const serverStatus = document.querySelector("#serverStatus");
+const editorPanel = document.querySelector("#editorPanel");
+const editorTitle = document.querySelector("#editorTitle");
+const editorMode = document.querySelector("#editorMode");
+const sectionEditors = document.querySelector("#sectionEditors");
+const pageLimitInput = document.querySelector("#pageLimitInput");
+const photoSourceInput = document.querySelector("#photoSourceInput");
+const importSourceInput = document.querySelector("#importSourceInput");
+const sourceTypeSelect = document.querySelector("#sourceTypeSelect");
+
+const workflowSteps = [...document.querySelectorAll(".workflow-step")];
 
 function escapeText(value) {
   return String(value ?? "").replace(/[&<>"']/g, (char) => ({
@@ -22,6 +34,12 @@ function escapeText(value) {
 
 function setCommand(text) {
   commandBox.textContent = text;
+}
+
+function setWorkflowStep(index) {
+  workflowSteps.forEach((step, itemIndex) => {
+    step.classList.toggle("active", itemIndex === index);
+  });
 }
 
 async function api(path, options = {}) {
@@ -80,6 +98,7 @@ function renderTemplates() {
     card.addEventListener("click", () => {
       state.selectedTemplate = card.dataset.template;
       document.querySelector("#resumeTemplateSelect").value = state.selectedTemplate;
+      setWorkflowStep(0);
       renderTemplates();
     });
   }
@@ -115,6 +134,10 @@ function renderResumes() {
         <p>${escapeText(resume.id)} · ${escapeText(resume.template)} · ${escapeText(resume.outputName)}</p>
       </div>
       <div class="resume-actions">
+        <button type="button" data-edit="${escapeText(resume.id)}">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          编辑
+        </button>
         <button type="button" data-build="${escapeText(resume.id)}">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
           构建
@@ -126,12 +149,44 @@ function renderResumes() {
   for (const button of resumeList.querySelectorAll("[data-build]")) {
     button.addEventListener("click", () => buildResume(button.dataset.build));
   }
+  for (const button of resumeList.querySelectorAll("[data-edit]")) {
+    button.addEventListener("click", () => loadResumeContent(button.dataset.edit));
+  }
+}
+
+function renderContentEditor() {
+  if (!state.activeContent) {
+    editorPanel.hidden = true;
+    return;
+  }
+
+  const content = state.activeContent;
+  editorPanel.hidden = false;
+  editorTitle.textContent = `编辑：${content.resume.title}`;
+  editorMode.textContent = content.mode;
+  pageLimitInput.value = content.pageLimit || 1;
+  photoSourceInput.value = "";
+
+  if (content.mode !== "content") {
+    sectionEditors.innerHTML = `
+      <div class="command-box">这是 standalone 模板。可以设置照片路径和页数；模板正文请在 templates/${escapeText(content.resume.template)} 中编辑。</div>
+    `;
+    return;
+  }
+
+  sectionEditors.innerHTML = content.sections.map((section) => `
+    <label class="section-editor">
+      ${escapeText(section.file)}
+      <textarea name="${escapeText(section.file)}" spellcheck="false">${escapeText(section.text)}</textarea>
+    </label>
+  `).join("");
 }
 
 function render() {
   renderTemplates();
   renderSelects();
   renderResumes();
+  renderContentEditor();
 }
 
 function commandForResume(form) {
@@ -156,6 +211,7 @@ async function submitResume(event) {
     body: JSON.stringify(data),
   });
   state.catalog = result.catalog;
+  setWorkflowStep(1);
   setCommand(result.message.trim());
   render();
 }
@@ -174,6 +230,7 @@ async function submitTemplate(event) {
     body: JSON.stringify(data),
   });
   state.catalog = result.catalog;
+  setWorkflowStep(0);
   setCommand(result.message.trim());
   render();
 }
@@ -181,19 +238,125 @@ async function submitTemplate(event) {
 async function submitImport(event) {
   event.preventDefault();
   const data = Object.fromEntries(new FormData(event.currentTarget));
+  const sourceType = data.sourceType;
 
   if (!state.apiAvailable) {
-    setCommand(`./scripts/import-template.ps1 -Source "${data.source}" -Id ${data.id} -Name "${data.name}"`);
+    const command = sourceType === "github"
+      ? `./scripts/import-github-template.ps1 -Repository "${data.source}" -Id ${data.id} -Name "${data.name}"${data.subdirectory ? ` -Subdirectory "${data.subdirectory}"` : ""}`
+      : `./scripts/import-template.ps1 -Source "${data.source}" -Id ${data.id} -Name "${data.name}"`;
+    setCommand(command);
     return;
   }
 
-  const result = await api("/api/templates/import", {
+  const endpoint = sourceType === "github" ? "/api/templates/import-github" : "/api/templates/import";
+  const body = sourceType === "github"
+    ? { repository: data.source, id: data.id, name: data.name, subdirectory: data.subdirectory }
+    : data;
+
+  const result = await api(endpoint, {
     method: "POST",
-    body: JSON.stringify(data),
+    body: JSON.stringify(body),
   });
   state.catalog = result.catalog;
+  setWorkflowStep(0);
   setCommand(result.message.trim());
   render();
+}
+
+async function chooseLocalSource() {
+  if (!window.ResumeStudio?.chooseFile || !window.ResumeStudio?.chooseDirectory) {
+    setCommand("桌面 App 中可使用系统文件选择器；当前模式请手动输入路径。");
+    return;
+  }
+
+  const sourceType = sourceTypeSelect.value;
+  if (sourceType === "github") {
+    setCommand("GitHub 导入请粘贴 https://github.com/owner/repo 仓库地址。");
+    return;
+  }
+
+  const pickedDirectory = await window.ResumeStudio.chooseDirectory({ title: "选择模板目录" });
+  if (pickedDirectory) {
+    importSourceInput.value = pickedDirectory;
+    return;
+  }
+
+  const pickedFile = await window.ResumeStudio.chooseFile({
+    title: "选择单个 LaTeX 模板文件",
+    filters: [
+      { name: "LaTeX template", extensions: ["tex"] },
+      { name: "All files", extensions: ["*"] },
+    ],
+  });
+  if (pickedFile) {
+    importSourceInput.value = pickedFile;
+  }
+}
+
+async function choosePhotoSource() {
+  if (!window.ResumeStudio?.chooseFile) {
+    setCommand("桌面 App 中可使用系统文件选择器；当前模式请手动输入照片路径。");
+    return;
+  }
+
+  const pickedFile = await window.ResumeStudio.chooseFile({
+    title: "选择照片文件",
+    filters: [
+      { name: "Image or PDF", extensions: ["png", "jpg", "jpeg", "pdf"] },
+      { name: "All files", extensions: ["*"] },
+    ],
+  });
+  if (pickedFile) {
+    photoSourceInput.value = pickedFile;
+  }
+}
+
+async function openDistFolder() {
+  if (window.ResumeStudio?.openPath) {
+    const error = await window.ResumeStudio.openPath("dist");
+    if (error) setCommand(error);
+    return;
+  }
+  setCommand("桌面 App 中可直接打开输出目录；当前可手动打开项目下的 dist/。");
+}
+
+async function loadResumeContent(resumeId) {
+  if (!state.apiAvailable) {
+    setCommand(`启动服务后可编辑内容；当前可手动编辑 resumes/${resumeId}/content/zh/*.tex`);
+    return;
+  }
+  state.selectedResume = resumeId;
+  state.activeContent = await api(`/api/resumes/${encodeURIComponent(resumeId)}/content`);
+  setWorkflowStep(2);
+  renderContentEditor();
+  editorPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+async function saveResumeContent(event) {
+  event.preventDefault();
+  if (!state.selectedResume || !state.activeContent) return;
+
+  if (!state.apiAvailable) {
+    setCommand("启动服务后可保存内容。");
+    return;
+  }
+
+  const sections = [...sectionEditors.querySelectorAll("textarea")].map((textarea) => ({
+    file: textarea.name,
+    text: textarea.value,
+  }));
+  const result = await api(`/api/resumes/${encodeURIComponent(state.selectedResume)}/content`, {
+    method: "PUT",
+    body: JSON.stringify({
+      sections,
+      photoSource: photoSourceInput.value.trim(),
+      pageLimit: pageLimitInput.value,
+    }),
+  });
+  state.activeContent = result.content;
+  setWorkflowStep(2);
+  setCommand(`Saved content for ${state.selectedResume}.`);
+  renderContentEditor();
 }
 
 async function buildResume(resumeId) {
@@ -206,6 +369,7 @@ async function buildResume(resumeId) {
     method: "POST",
     body: JSON.stringify({ resume: resumeId }),
   });
+  setWorkflowStep(3);
   setCommand(result.message.trim());
 }
 
@@ -227,8 +391,21 @@ document.querySelector("#templateForm").addEventListener("submit", (event) => {
 document.querySelector("#importForm").addEventListener("submit", (event) => {
   submitImport(event).catch((error) => setCommand(error.message));
 });
+document.querySelector("#contentForm").addEventListener("submit", (event) => {
+  saveResumeContent(event).catch((error) => setCommand(error.message));
+});
 document.querySelector("#refreshButton").addEventListener("click", () => {
   loadCatalog().catch((error) => setCommand(error.message));
 });
+document.querySelector("#chooseImportSourceButton").addEventListener("click", () => {
+  chooseLocalSource().catch((error) => setCommand(error.message));
+});
+document.querySelector("#choosePhotoButton").addEventListener("click", () => {
+  choosePhotoSource().catch((error) => setCommand(error.message));
+});
+document.querySelector("#openDistButton").addEventListener("click", () => {
+  openDistFolder().catch((error) => setCommand(error.message));
+});
 
+setWorkflowStep(0);
 loadCatalog().catch((error) => setCommand(error.message));

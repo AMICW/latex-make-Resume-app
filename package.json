@@ -1,0 +1,57 @@
+{
+  "name": "latex-resume-studio",
+  "version": "0.2.0",
+  "description": "A desktop workspace for creating LaTeX resumes from local and GitHub templates.",
+  "author": "Local User",
+  "main": "app/main.js",
+  "type": "commonjs",
+  "private": true,
+  "scripts": {
+    "check": "node --check app/main.js && node --check app/preload.js && node --check ui/server.js && node --check ui/app.js",
+    "ui:dev": "node ui/server.js --port 8765",
+    "app:dev": "electron .",
+    "app:pack": "electron-builder --dir",
+    "app:dist": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^42.2.0",
+    "electron-builder": "^26.8.1"
+  },
+  "build": {
+    "appId": "cn.local.latexresumestudio",
+    "productName": "LaTeX Resume Studio",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "app/**/*",
+      "ui/**/*",
+      "scripts/**/*",
+      "templates/**/*",
+      "resumes/**/*",
+      "assets/**/*",
+      "examples/**/*",
+      "tex/**/*",
+      "content/**/*",
+      "versions/**/*",
+      "README.md",
+      "package.json"
+    ],
+    "asar": true,
+    "icon": "app/assets/icon",
+    "win": {
+      "signAndEditExecutable": false,
+      "target": [
+        "nsis"
+      ],
+      "artifactName": "${productName}-${version}-Setup.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  }
+}

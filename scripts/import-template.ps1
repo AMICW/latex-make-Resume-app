@@ -29,52 +29,59 @@ if (Test-Path -LiteralPath $TargetDir) {
 
 New-Item -ItemType Directory -Force -Path $TargetDir | Out-Null
 
-if ((Get-Item -LiteralPath $SourcePath).PSIsContainer) {
-  Copy-Item -LiteralPath (Join-Path $SourcePath '*') -Destination $TargetDir -Recurse -Force
-  $EntryCandidate = Get-ChildItem -LiteralPath $TargetDir -Filter '*.tex' -File | Select-Object -First 1
-}
-else {
-  if ([System.IO.Path]::GetExtension($SourcePath) -ne '.tex') {
-    throw 'Single-file imports must be .tex files. For other assets, import a template directory.'
+try {
+  if ((Get-Item -LiteralPath $SourcePath).PSIsContainer) {
+    Get-ChildItem -LiteralPath $SourcePath -Force | ForEach-Object {
+      Copy-Item -LiteralPath $_.FullName -Destination $TargetDir -Recurse -Force
+    }
+    $EntryCandidate = Get-ChildItem -LiteralPath $TargetDir -Filter '*.tex' -File | Sort-Object Name | Select-Object -First 1
+    if (-not $EntryCandidate) {
+      $EntryCandidate = Get-ChildItem -LiteralPath $TargetDir -Filter '*.tex' -File -Recurse | Sort-Object FullName | Select-Object -First 1
+    }
   }
-  Copy-Item -LiteralPath $SourcePath -Destination (Join-Path $TargetDir 'main.tex') -Force
-  $EntryCandidate = Get-Item -LiteralPath (Join-Path $TargetDir 'main.tex')
-}
-
-$TemplateFile = Join-Path $TargetDir 'template.json'
-if (Test-Path -LiteralPath $TemplateFile) {
-  $TemplateConfig = Get-Content -LiteralPath $TemplateFile -Raw -Encoding UTF8 | ConvertFrom-Json
-  $TemplateConfig.id = $Id
-  if ($Name) {
-    $TemplateConfig.name = $Name
-  }
-}
-else {
-  if (-not $EntryCandidate) {
-    throw 'Imported template does not contain a .tex entry file.'
+  else {
+    if ([System.IO.Path]::GetExtension($SourcePath) -ne '.tex') {
+      throw 'Single-file imports must be .tex files. For other assets, import a template directory.'
+    }
+    Copy-Item -LiteralPath $SourcePath -Destination (Join-Path $TargetDir 'main.tex') -Force
+    $EntryCandidate = Get-Item -LiteralPath (Join-Path $TargetDir 'main.tex')
   }
 
-  $TemplateConfig = [ordered]@{
-    id = $Id
-    name = $Name
-    description = 'Imported third-party LaTeX resume template.'
-    engine = 'xelatex'
-    entry = $EntryCandidate.Name
-    mode = 'standalone'
-    preview = 'preview.svg'
-    language = 'unknown'
-    contentSections = @()
-    defaultOutputName = "resume-$Id"
+  $TemplateFile = Join-Path $TargetDir 'template.json'
+  if (Test-Path -LiteralPath $TemplateFile) {
+    $TemplateConfig = Get-Content -LiteralPath $TemplateFile -Raw -Encoding UTF8 | ConvertFrom-Json
+    $TemplateConfig.id = $Id
+    if ($Name) {
+      $TemplateConfig.name = $Name
+    }
   }
-}
+  else {
+    if (-not $EntryCandidate) {
+      throw 'Imported template does not contain a .tex entry file.'
+    }
 
-$TemplateConfig |
-  ConvertTo-Json -Depth 8 |
-  Set-Content -LiteralPath $TemplateFile -Encoding UTF8
+    $Entry = $EntryCandidate.FullName.Substring($TargetDir.Length).TrimStart('\', '/').Replace('\', '/')
+    $TemplateConfig = [ordered]@{
+      id = $Id
+      name = $Name
+      description = 'Imported third-party LaTeX resume template.'
+      engine = 'xelatex'
+      entry = $Entry
+      mode = 'standalone'
+      preview = 'preview.svg'
+      language = 'unknown'
+      contentSections = @()
+      defaultOutputName = "resume-$Id"
+    }
+  }
 
-$PreviewFile = Join-Path $TargetDir 'preview.svg'
-if (-not (Test-Path -LiteralPath $PreviewFile)) {
-  @'
+  $TemplateConfig |
+    ConvertTo-Json -Depth 8 |
+    Set-Content -LiteralPath $TemplateFile -Encoding UTF8
+
+  $PreviewFile = Join-Path $TargetDir 'preview.svg'
+  if (-not (Test-Path -LiteralPath $PreviewFile)) {
+    @'
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="900" viewBox="0 0 640 900" role="img" aria-label="Imported template preview">
   <rect width="640" height="900" fill="#f6f8fb"/>
   <rect x="56" y="48" width="528" height="804" rx="10" fill="#fff" stroke="#cfd8e3"/>
@@ -87,6 +94,11 @@ if (-not (Test-Path -LiteralPath $PreviewFile)) {
   <rect x="96" y="428" width="360" height="10" rx="2" fill="#90a4ae"/>
 </svg>
 '@ | Set-Content -LiteralPath $PreviewFile -Encoding UTF8
-}
+  }
 
-Write-Host "Imported template $Id."
+  Write-Host "Imported template $Id."
+}
+catch {
+  Remove-Item -LiteralPath $TargetDir -Recurse -Force -ErrorAction SilentlyContinue
+  throw
+}
