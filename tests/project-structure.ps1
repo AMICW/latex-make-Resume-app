@@ -37,6 +37,16 @@ Assert-PathExists 'templates/classic-blue/main.tex'
 Assert-PathExists 'templates/classic-blue/preview.svg'
 Assert-PathExists 'templates/classic-blue/sample-content/zh/header.tex'
 Assert-PathExists 'examples/third-party-simple/resume.tex'
+Assert-PathExists 'README.md'
+Assert-PathExists '.gitattributes'
+Assert-PathExists '.github/workflows/check.yml'
+Assert-PathExists 'docs/github-release-checklist.md'
+Assert-PathExists 'docs/project-structure.md'
+Assert-PathExists 'docs/development.md'
+Assert-PathExists 'docs/images/readme/workbench-preview.png'
+Assert-PathExists 'docs/images/readme/workflow.svg'
+Assert-PathExists 'docs/images/readme/architecture.svg'
+Assert-PathExists '.github/pull_request_template.md'
 
 $Template = Read-ProjectJson 'templates/classic-blue/template.json'
 foreach ($Property in @('id', 'name', 'engine', 'entry', 'mode', 'preview', 'contentSections')) {
@@ -78,6 +88,8 @@ Assert-PathExists 'scripts/new-template.ps1'
 Assert-PathExists 'scripts/import-template.ps1'
 Assert-PathExists 'scripts/start-ui.ps1'
 Assert-PathExists 'scripts/sync-ui-data.ps1'
+Assert-PathExists 'scripts/doctor.ps1'
+Assert-PathExists 'scripts/clean.ps1'
 
 $BuildScript = Get-Content -LiteralPath (Join-Path $Root 'scripts/build.ps1') -Raw -Encoding UTF8
 foreach ($RequiredText in @('$Resume', '$Template', 'template.json', 'resume.json')) {
@@ -101,6 +113,27 @@ if (-not $CatalogScript.Contains('classic-blue')) {
 }
 if (-not $CatalogScript.Contains('imported-simple-demo')) {
   throw 'ui/catalog.js must include the imported-simple-demo template'
+}
+
+$Readme = Get-Content -LiteralPath (Join-Path $Root 'README.md') -Raw -Encoding UTF8
+foreach ($RequiredText in @('LaTeX Resume Studio', '#english', '## English', 'docs/images/readme/workbench-preview.png', 'docs/github-release-checklist.md')) {
+  if (-not $Readme.Contains($RequiredText)) {
+    throw "README.md does not contain required text: $RequiredText"
+  }
+}
+
+$Workflow = Get-Content -LiteralPath (Join-Path $Root '.github/workflows/check.yml') -Raw -Encoding UTF8
+foreach ($RequiredText in @('actions/checkout@v4', 'actions/setup-node@v4', 'npm ci', 'npm test', 'npm run check')) {
+  if (-not $Workflow.Contains($RequiredText)) {
+    throw ".github/workflows/check.yml does not contain required text: $RequiredText"
+  }
+}
+
+$Package = Read-ProjectJson 'package.json'
+foreach ($ScriptName in @('test', 'doctor', 'check', 'app:dev', 'app:dist')) {
+  if (-not ($Package.scripts.PSObject.Properties.Name -contains $ScriptName)) {
+    throw "package.json is missing script '$ScriptName'"
+  }
 }
 
 Write-Host 'Project structure checks passed.'

@@ -7,6 +7,8 @@
   "type": "commonjs",
   "private": true,
   "scripts": {
+    "test": "\"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -ExecutionPolicy Bypass -File scripts/test.ps1",
+    "doctor": "\"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -ExecutionPolicy Bypass -File scripts/doctor.ps1",
     "check": "node --check app/main.js && node --check app/preload.js && node --check ui/server.js && node --check ui/app.js",
     "ui:dev": "node ui/server.js --port 8765",
     "app:dev": "electron .",

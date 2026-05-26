@@ -363,6 +363,36 @@ select:focus {
   margin-top: 18px;
 }
 
+.preview-panel {
+  margin-top: 18px;
+}
+
+.preview-toolbar {
+  display: flex;
+  gap: 10px;
+  padding: 14px 18px 0;
+}
+
+.preview-frame {
+  display: block;
+  width: calc(100% - 36px);
+  height: min(78vh, 860px);
+  min-height: 520px;
+  margin: 14px 18px 18px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-strong);
+}
+
+.preview-panel .panel-heading span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.preview-panel .panel-heading span.online {
+  color: var(--success);
+}
+
 .resume-list {
   display: grid;
   gap: 10px;
@@ -473,5 +503,13 @@ select:focus {
 
   .resume-actions button {
     flex: 1;
+  }
+
+  .preview-toolbar {
+    flex-wrap: wrap;
+  }
+
+  .preview-frame {
+    min-height: 430px;
   }
 }

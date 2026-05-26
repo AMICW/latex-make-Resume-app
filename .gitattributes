@@ -1,0 +1,16 @@
+* text=auto
+
+*.ps1 text eol=crlf
+*.tex text
+*.md text
+*.js text
+*.css text
+*.html text
+*.json text
+*.svg text
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.pdf binary

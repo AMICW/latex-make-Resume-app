@@ -69,16 +69,30 @@ foreach ($RequiredText in @('ipcRenderer', 'chooseFile', 'chooseDirectory', 'ope
 }
 
 $Server = Get-Content -LiteralPath (Join-Path $Root 'ui/server.js') -Raw -Encoding UTF8
-foreach ($RequiredText in @('createResumeServer', 'startResumeServer', 'module.exports', 'import-github', 'getResumeContent', 'saveResumeContent', 'photoSource')) {
+foreach ($RequiredText in @('createResumeServer', 'startResumeServer', 'module.exports', 'import-github', 'getResumeContent', 'saveResumeContent', 'photoSource', 'previewResume', '/api/preview', 'pdfUrl', 'safePath.startsWith("dist/")', 'findTemplateEntry', 'fs.rmSync(targetDir')) {
   if (-not $Server.Contains($RequiredText)) {
     throw "ui/server.js does not contain required text: $RequiredText"
   }
 }
 
 $UiApp = Get-Content -LiteralPath (Join-Path $Root 'ui/app.js') -Raw -Encoding UTF8
-foreach ($RequiredText in @('loadResumeContent', 'saveResumeContent', 'sourceType', 'workflow-step', 'chooseLocalSource', 'choosePhotoSource', 'openDistFolder')) {
+foreach ($RequiredText in @('loadResumeContent', 'saveResumeContent', 'sourceType', 'workflow-step', 'chooseLocalSource', 'choosePhotoSource', 'openDistFolder', 'previewResume', 'schedulePreview', 'previewFrame', 'previewStatus', 'summarizeBuildMessage')) {
   if (-not $UiApp.Contains($RequiredText)) {
     throw "ui/app.js does not contain required text: $RequiredText"
+  }
+}
+
+$UiHtml = Get-Content -LiteralPath (Join-Path $Root 'ui/index.html') -Raw -Encoding UTF8
+foreach ($RequiredText in @('previewPanel', 'previewFrame', 'previewButton', 'openPreviewButton')) {
+  if (-not $UiHtml.Contains($RequiredText)) {
+    throw "ui/index.html does not contain required preview text: $RequiredText"
+  }
+}
+
+$UiCss = Get-Content -LiteralPath (Join-Path $Root 'ui/styles.css') -Raw -Encoding UTF8
+foreach ($RequiredText in @('.preview-panel', '.preview-frame', '.preview-toolbar')) {
+  if (-not $UiCss.Contains($RequiredText)) {
+    throw "ui/styles.css does not contain required preview text: $RequiredText"
   }
 }
 

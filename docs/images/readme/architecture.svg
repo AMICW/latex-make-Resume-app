@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="520" viewBox="0 0 1280 520" role="img" aria-label="Application architecture">
+  <rect width="1280" height="520" rx="24" fill="#f7fafc"/>
+  <text x="72" y="76" font-family="Segoe UI, Microsoft YaHei, Arial, sans-serif" font-size="34" font-weight="700" fill="#1f2933">Application architecture</text>
+  <text x="72" y="112" font-family="Segoe UI, Microsoft YaHei, Arial, sans-serif" font-size="18" fill="#65758b">A small Electron shell wraps a local HTTP service and a LaTeX workspace.</text>
+  <defs>
+    <filter id="soft" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#1f2933" flood-opacity=".12"/>
+    </filter>
+  </defs>
+  <g filter="url(#soft)" font-family="Segoe UI, Microsoft YaHei, Arial, sans-serif">
+    <rect x="72" y="172" width="250" height="190" rx="14" fill="#fff" stroke="#d8e0ea"/>
+    <text x="104" y="218" font-size="22" font-weight="700" fill="#1f2933">Electron shell</text>
+    <text x="104" y="252" font-size="16" fill="#65758b">app/main.js</text>
+    <text x="104" y="280" font-size="16" fill="#65758b">app/preload.js</text>
+    <text x="104" y="318" font-size="15" fill="#0070c0">Native dialogs + workspace</text>
+    <rect x="410" y="172" width="250" height="190" rx="14" fill="#fff" stroke="#d8e0ea"/>
+    <text x="442" y="218" font-size="22" font-weight="700" fill="#1f2933">Local service</text>
+    <text x="442" y="252" font-size="16" fill="#65758b">ui/server.js</text>
+    <text x="442" y="280" font-size="16" fill="#65758b">JSON APIs + static files</text>
+    <text x="442" y="318" font-size="15" fill="#0070c0">/api/preview, /api/build</text>
+    <rect x="748" y="172" width="250" height="190" rx="14" fill="#fff" stroke="#d8e0ea"/>
+    <text x="780" y="218" font-size="22" font-weight="700" fill="#1f2933">Renderer UI</text>
+    <text x="780" y="252" font-size="16" fill="#65758b">ui/index.html</text>
+    <text x="780" y="280" font-size="16" fill="#65758b">ui/app.js + styles.css</text>
+    <text x="780" y="318" font-size="15" fill="#0070c0">Catalog, editor, preview</text>
+    <rect x="410" y="404" width="588" height="64" rx="14" fill="#ffffff" stroke="#d8e0ea"/>
+    <text x="442" y="443" font-size="18" font-weight="700" fill="#1f2933">Workspace</text>
+    <text x="558" y="443" font-size="16" fill="#65758b">templates/ + resumes/ + assets/ + scripts/build.ps1 + dist/</text>
+  </g>
+  <g stroke="#90a4ae" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M322 267h88"/>
+    <path d="m398 255 18 12-18 12"/>
+    <path d="M660 267h88"/>
+    <path d="m736 255 18 12-18 12"/>
+    <path d="M535 362v42"/>
+    <path d="M873 362v42"/>
+  </g>
+</svg>

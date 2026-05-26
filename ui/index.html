@@ -166,6 +166,24 @@
           </button>
         </form>
       </section>
+
+      <section class="panel preview-panel" id="previewPanel" hidden>
+        <div class="panel-heading">
+          <h2>PDF 预览</h2>
+          <span id="previewStatus">未生成</span>
+        </div>
+        <div class="preview-toolbar">
+          <button class="secondary-button" id="previewButton" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 0 1-13.7 5.7M4 12A8 8 0 0 1 17.7 6.3M17 3v4h-4M7 21v-4h4"/></svg>
+            更新预览
+          </button>
+          <button class="secondary-button" id="openPreviewButton" type="button" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h7v7M10 14 21 3M21 14v6H4V3h6"/></svg>
+            打开 PDF
+          </button>
+        </div>
+        <iframe class="preview-frame" id="previewFrame" title="简历 PDF 预览"></iframe>
+      </section>
     </main>
 
     <script src="catalog.js"></script>

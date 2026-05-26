@@ -4,6 +4,10 @@ const state = {
   selectedResume: null,
   activeContent: null,
   apiAvailable: false,
+  previewUrl: "",
+  previewTimer: null,
+  previewInFlight: false,
+  previewQueued: false,
 };
 
 const templateGrid = document.querySelector("#templateGrid");
@@ -19,6 +23,11 @@ const pageLimitInput = document.querySelector("#pageLimitInput");
 const photoSourceInput = document.querySelector("#photoSourceInput");
 const importSourceInput = document.querySelector("#importSourceInput");
 const sourceTypeSelect = document.querySelector("#sourceTypeSelect");
+const previewPanel = document.querySelector("#previewPanel");
+const previewStatus = document.querySelector("#previewStatus");
+const previewFrame = document.querySelector("#previewFrame");
+const previewButton = document.querySelector("#previewButton");
+const openPreviewButton = document.querySelector("#openPreviewButton");
 
 const workflowSteps = [...document.querySelectorAll(".workflow-step")];
 
@@ -36,10 +45,25 @@ function setCommand(text) {
   commandBox.textContent = text;
 }
 
+function summarizeBuildMessage(message) {
+  const text = String(message || "").trim();
+  const lines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  const builtLine = [...lines].reverse().find((line) => line.startsWith("Built "));
+  if (builtLine) return builtLine;
+  const fallbackLine = lines.find((line) => line.includes("./scripts/build.ps1"));
+  if (fallbackLine) return fallbackLine;
+  return text.length > 1200 ? `${text.slice(0, 1200)}\n...` : text;
+}
+
 function setWorkflowStep(index) {
   workflowSteps.forEach((step, itemIndex) => {
     step.classList.toggle("active", itemIndex === index);
   });
+}
+
+function setPreviewStatus(text, isReady = false) {
+  previewStatus.textContent = text;
+  previewStatus.classList.toggle("online", isReady);
 }
 
 async function api(path, options = {}) {
@@ -157,11 +181,13 @@ function renderResumes() {
 function renderContentEditor() {
   if (!state.activeContent) {
     editorPanel.hidden = true;
+    previewPanel.hidden = true;
     return;
   }
 
   const content = state.activeContent;
   editorPanel.hidden = false;
+  previewPanel.hidden = false;
   editorTitle.textContent = `编辑：${content.resume.title}`;
   editorMode.textContent = content.mode;
   pageLimitInput.value = content.pageLimit || 1;
@@ -171,6 +197,8 @@ function renderContentEditor() {
     sectionEditors.innerHTML = `
       <div class="command-box">这是 standalone 模板。可以设置照片路径和页数；模板正文请在 templates/${escapeText(content.resume.template)} 中编辑。</div>
     `;
+    attachPreviewInputs();
+    renderPreviewPanel();
     return;
   }
 
@@ -180,6 +208,22 @@ function renderContentEditor() {
       <textarea name="${escapeText(section.file)}" spellcheck="false">${escapeText(section.text)}</textarea>
     </label>
   `).join("");
+  attachPreviewInputs();
+  renderPreviewPanel();
+}
+
+function renderPreviewPanel() {
+  previewPanel.hidden = !state.activeContent;
+  openPreviewButton.disabled = !state.previewUrl;
+  if (state.previewUrl && previewFrame.src !== state.previewUrl) {
+    previewFrame.src = state.previewUrl;
+  }
+}
+
+function attachPreviewInputs() {
+  for (const textarea of sectionEditors.querySelectorAll("textarea")) {
+    textarea.addEventListener("input", () => schedulePreview());
+  }
 }
 
 function render() {
@@ -308,6 +352,7 @@ async function choosePhotoSource() {
   });
   if (pickedFile) {
     photoSourceInput.value = pickedFile;
+    schedulePreview(300);
   }
 }
 
@@ -326,37 +371,105 @@ async function loadResumeContent(resumeId) {
     return;
   }
   state.selectedResume = resumeId;
+  state.previewUrl = "";
+  previewFrame.removeAttribute("src");
+  setPreviewStatus("未生成");
   state.activeContent = await api(`/api/resumes/${encodeURIComponent(resumeId)}/content`);
   setWorkflowStep(2);
   renderContentEditor();
   editorPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+  schedulePreview(300);
 }
 
-async function saveResumeContent(event) {
-  event.preventDefault();
-  if (!state.selectedResume || !state.activeContent) return;
-
-  if (!state.apiAvailable) {
-    setCommand("启动服务后可保存内容。");
-    return;
-  }
-
+function collectEditorPayload() {
   const sections = [...sectionEditors.querySelectorAll("textarea")].map((textarea) => ({
     file: textarea.name,
     text: textarea.value,
   }));
+  return {
+    sections,
+    photoSource: photoSourceInput.value.trim(),
+    pageLimit: pageLimitInput.value,
+  };
+}
+
+async function saveActiveContent(options = {}) {
+  if (!state.selectedResume || !state.activeContent) return null;
+
+  if (!state.apiAvailable) {
+    setCommand("启动服务后可保存内容。");
+    return null;
+  }
+
   const result = await api(`/api/resumes/${encodeURIComponent(state.selectedResume)}/content`, {
     method: "PUT",
-    body: JSON.stringify({
-      sections,
-      photoSource: photoSourceInput.value.trim(),
-      pageLimit: pageLimitInput.value,
-    }),
+    body: JSON.stringify(collectEditorPayload()),
   });
   state.activeContent = result.content;
-  setWorkflowStep(2);
-  setCommand(`Saved content for ${state.selectedResume}.`);
-  renderContentEditor();
+  if (!options.silent) {
+    setWorkflowStep(2);
+    setCommand(`Saved content for ${state.selectedResume}.`);
+    renderContentEditor();
+  }
+  return result.content;
+}
+
+async function saveResumeContent(event) {
+  event.preventDefault();
+  await saveActiveContent();
+}
+
+function schedulePreview(delay = 1200) {
+  if (!state.selectedResume || !state.activeContent) return;
+  clearTimeout(state.previewTimer);
+  setPreviewStatus("等待更新");
+  state.previewTimer = setTimeout(() => {
+    previewResume({ saveFirst: true }).catch((error) => {
+      setPreviewStatus("预览失败");
+      setCommand(error.message);
+    });
+  }, delay);
+}
+
+async function previewResume(options = {}) {
+  if (!state.selectedResume) return;
+
+  if (!state.apiAvailable) {
+    setCommand(`./scripts/build.ps1 -Resume ${state.selectedResume}`);
+    return;
+  }
+
+  if (state.previewInFlight) {
+    state.previewQueued = true;
+    return;
+  }
+
+  state.previewInFlight = true;
+  setPreviewStatus("生成中");
+  try {
+    if (options.saveFirst && state.activeContent) {
+      await saveActiveContent({ silent: true });
+    }
+    const result = await api("/api/preview", {
+      method: "POST",
+      body: JSON.stringify({ resume: state.selectedResume }),
+    });
+    if (result.pdfUrl) {
+      state.previewUrl = result.pdfUrl;
+      previewFrame.src = result.pdfUrl;
+      openPreviewButton.disabled = false;
+      setPreviewStatus("已更新", true);
+    } else {
+      setPreviewStatus("未生成");
+    }
+    setCommand(summarizeBuildMessage(result.message));
+  } finally {
+    state.previewInFlight = false;
+    if (state.previewQueued) {
+      state.previewQueued = false;
+      schedulePreview(250);
+    }
+  }
 }
 
 async function buildResume(resumeId) {
@@ -370,7 +483,12 @@ async function buildResume(resumeId) {
     body: JSON.stringify({ resume: resumeId }),
   });
   setWorkflowStep(3);
-  setCommand(result.message.trim());
+  setCommand(summarizeBuildMessage(result.message));
+}
+
+function openPreviewPdf() {
+  if (!state.previewUrl) return;
+  window.open(state.previewUrl, "_blank");
 }
 
 for (const tab of document.querySelectorAll(".tab")) {
@@ -406,6 +524,15 @@ document.querySelector("#choosePhotoButton").addEventListener("click", () => {
 document.querySelector("#openDistButton").addEventListener("click", () => {
   openDistFolder().catch((error) => setCommand(error.message));
 });
+previewButton.addEventListener("click", () => {
+  previewResume({ saveFirst: true }).catch((error) => {
+    setPreviewStatus("预览失败");
+    setCommand(error.message);
+  });
+});
+openPreviewButton.addEventListener("click", openPreviewPdf);
+pageLimitInput.addEventListener("input", () => schedulePreview());
+photoSourceInput.addEventListener("input", () => schedulePreview());
 
 setWorkflowStep(0);
 loadCatalog().catch((error) => setCommand(error.message));

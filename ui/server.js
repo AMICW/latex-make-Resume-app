@@ -41,6 +41,27 @@ function copyDir(source, target) {
   }
 }
 
+function findTemplateEntry(templateDir) {
+  const candidates = [];
+  function visit(dir) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const fullPath = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        visit(fullPath);
+      } else if (entry.isFile() && entry.name.toLowerCase().endsWith(".tex")) {
+        candidates.push(path.relative(templateDir, fullPath).replace(/\\/g, "/"));
+      }
+    }
+  }
+  visit(templateDir);
+  candidates.sort((a, b) => {
+    if (a === "main.tex") return -1;
+    if (b === "main.tex") return 1;
+    return a.localeCompare(b);
+  });
+  return candidates[0] || "";
+}
+
 function safeResolve(root, relativePath) {
   const target = path.resolve(root, relativePath || ".");
   if (target !== root && !target.startsWith(root + path.sep)) {
@@ -301,44 +322,51 @@ function importTemplate(root, body) {
   }
 
   fs.mkdirSync(targetDir, { recursive: true });
-  const sourceStat = fs.statSync(source);
-  let entry = "main.tex";
+  try {
+    const sourceStat = fs.statSync(source);
+    let entry = "main.tex";
 
-  if (sourceStat.isDirectory()) {
-    copyDir(source, targetDir);
-    const texFile = fs.readdirSync(targetDir).find((name) => name.toLowerCase().endsWith(".tex"));
-    if (texFile) entry = texFile;
-  } else {
-    if (path.extname(source).toLowerCase() !== ".tex") {
-      throw new Error("Single-file imports must be .tex files.");
+    if (sourceStat.isDirectory()) {
+      copyDir(source, targetDir);
+      entry = findTemplateEntry(targetDir);
+      if (!entry) {
+        throw new Error("Imported template does not contain a .tex entry file.");
+      }
+    } else {
+      if (path.extname(source).toLowerCase() !== ".tex") {
+        throw new Error("Single-file imports must be .tex files.");
+      }
+      fs.copyFileSync(source, path.join(targetDir, entry));
     }
-    fs.copyFileSync(source, path.join(targetDir, entry));
-  }
 
-  const manifestPath = path.join(targetDir, "template.json");
-  if (fs.existsSync(manifestPath)) {
-    const manifest = readJson(manifestPath);
-    manifest.id = body.id;
-    manifest.name = body.name || manifest.name || body.id;
-    writeJson(manifestPath, manifest);
-  } else {
-    writeJson(manifestPath, {
-      id: body.id,
-      name: body.name || body.id,
-      description: "Imported third-party LaTeX resume template.",
-      engine: "xelatex",
-      entry,
-      mode: "standalone",
-      preview: "preview.svg",
-      language: "unknown",
-      contentSections: [],
-      defaultOutputName: `resume-${body.id}`,
-    });
-  }
+    const manifestPath = path.join(targetDir, "template.json");
+    if (fs.existsSync(manifestPath)) {
+      const manifest = readJson(manifestPath);
+      manifest.id = body.id;
+      manifest.name = body.name || manifest.name || body.id;
+      writeJson(manifestPath, manifest);
+    } else {
+      writeJson(manifestPath, {
+        id: body.id,
+        name: body.name || body.id,
+        description: "Imported third-party LaTeX resume template.",
+        engine: "xelatex",
+        entry,
+        mode: "standalone",
+        preview: "preview.svg",
+        language: "unknown",
+        contentSections: [],
+        defaultOutputName: `resume-${body.id}`,
+      });
+    }
 
-  const previewPath = path.join(targetDir, "preview.svg");
-  if (!fs.existsSync(previewPath)) {
-    fs.writeFileSync(previewPath, `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="900" viewBox="0 0 640 900"><rect width="640" height="900" fill="#f6f8fb"/><rect x="56" y="48" width="528" height="804" rx="10" fill="#fff" stroke="#cfd8e3"/><text x="96" y="128" font-family="Arial" font-size="34" font-weight="700" fill="#263238">Imported Template</text><rect x="96" y="182" width="448" height="14" rx="2" fill="#607d8b"/><rect x="96" y="236" width="448" height="10" rx="2" fill="#90a4ae"/></svg>\n`, "utf8");
+    const previewPath = path.join(targetDir, "preview.svg");
+    if (!fs.existsSync(previewPath)) {
+      fs.writeFileSync(previewPath, `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="900" viewBox="0 0 640 900"><rect width="640" height="900" fill="#f6f8fb"/><rect x="56" y="48" width="528" height="804" rx="10" fill="#fff" stroke="#cfd8e3"/><text x="96" y="128" font-family="Arial" font-size="34" font-weight="700" fill="#263238">Imported Template</text><rect x="96" y="182" width="448" height="14" rx="2" fill="#607d8b"/><rect x="96" y="236" width="448" height="10" rx="2" fill="#90a4ae"/></svg>\n`, "utf8");
+    }
+  } catch (error) {
+    fs.rmSync(targetDir, { recursive: true, force: true });
+    throw error;
   }
 }
 
@@ -431,6 +459,29 @@ function buildResume(root, resumeId) {
   });
 }
 
+function getResumeDistPdf(root, resumeId) {
+  const { config } = getResume(root, resumeId);
+  const outputName = config.outputName || `resume-${resumeId}.pdf`;
+  if (path.basename(outputName) !== outputName || path.extname(outputName).toLowerCase() !== ".pdf") {
+    throw new Error(`Resume outputName must be a PDF filename: ${outputName}`);
+  }
+  return {
+    outputName,
+    file: path.join(root, "dist", outputName),
+  };
+}
+
+async function previewResume(root, resumeId) {
+  const message = await buildResume(root, resumeId);
+  const pdf = getResumeDistPdf(root, resumeId);
+  const pdfExists = fs.existsSync(pdf.file);
+  return {
+    message,
+    pdfUrl: pdfExists ? `/dist/${encodeURIComponent(pdf.outputName)}?t=${Date.now()}` : "",
+    generatedAt: new Date().toISOString(),
+  };
+}
+
 async function handleApi(root, request, response, pathname) {
   if (request.method === "GET" && pathname === "/api/catalog") {
     sendJson(response, 200, getCatalog(root));
@@ -477,6 +528,11 @@ async function handleApi(root, request, response, pathname) {
     sendJson(response, 200, { ok: true, message });
     return;
   }
+  if (request.method === "POST" && pathname === "/api/preview") {
+    const preview = await previewResume(root, body.resume);
+    sendJson(response, 200, { ok: true, ...preview });
+    return;
+  }
 
   sendJson(response, 404, { ok: false, error: "API route not found." });
 }
@@ -486,7 +542,7 @@ function serveStatic(root, uiDir, response, pathname) {
   if (safePath === "/") safePath = "/index.html";
   safePath = safePath.replace(/^\/+/, "");
 
-  const staticRoot = safePath.startsWith("templates/") || safePath.startsWith("assets/")
+  const staticRoot = safePath.startsWith("templates/") || safePath.startsWith("assets/") || safePath.startsWith("dist/")
     ? root
     : uiDir;
   const filePath = path.resolve(staticRoot, safePath);
@@ -545,4 +601,5 @@ module.exports = {
   getCatalog,
   getResumeContent,
   saveResumeContent,
+  previewResume,
 };
